@@ -1,0 +1,324 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Hacker-style Login / Register</title>
+  <style>
+    /* ---------------------------------------------
+       Reset & base
+    ----------------------------------------------*/
+    *{box-sizing:border-box;margin:0;padding:0}
+    html,body{height:100%}
+    body{
+      font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial;
+      background:#000;
+      color:#c7f9d1;
+      -webkit-font-smoothing:antialiased;
+      -moz-osx-font-smoothing:grayscale;
+      display:flex;align-items:center;justify-content:center;padding:40px
+    }
+
+    /* ---------------------------------------------
+       Matrix / neon background
+    ----------------------------------------------*/
+    .bg {
+      position:fixed;inset:0;z-index:0;overflow:hidden;
+      background:linear-gradient(180deg,#000 0%, #021009 50%, #000 100%);
+    }
+    .matrix {
+      position:absolute;inset:0;mix-blend-mode:screen;opacity:0.25;
+      background-image:linear-gradient(transparent, rgba(0,0,0,0.25));
+    }
+    /* simulated matrix vertical lines using repeating-linear-gradient */
+    .matrix::before{
+      content:"";position:absolute;inset:0;background-image:repeating-linear-gradient(90deg,rgba(0,255,128,0.04) 0 1px, transparent 1px 6px);
+      transform:skewY(-12deg) scaleX(1.2);
+      filter:blur(0.6px);
+      animation: drift 18s linear infinite;
+    }
+    @keyframes drift{from{transform:skewY(-12deg) translateX(0)}to{transform:skewY(-12deg) translateX(-600px)}}
+
+    /* soft grid overlay */
+    .grid {
+      position:fixed;inset:0;z-index:0;pointer-events:none;opacity:0.06;background-image:linear-gradient(rgba(0,255,150,0.03) 1px, transparent 1px),linear-gradient(90deg,rgba(0,255,150,0.02) 1px, transparent 1px);
+      background-size:40px 40px,40px 40px;
+    }
+
+    /* ---------------------------------------------
+       Card
+    ----------------------------------------------*/
+    .card{
+      position:relative;z-index:1;background:linear-gradient(180deg, rgba(0,0,0,0.55), rgba(2,10,6,0.6));
+      border:1px solid rgba(0,255,140,0.08);backdrop-filter:blur(6px);
+      width:420px;max-width:96vw;border-radius:12px;padding:28px;
+      box-shadow:0 10px 40px rgba(0,0,0,0.7), 0 0 40px rgba(0,255,120,0.04) inset;
+      transform:translateY(0);animation: floaty 6s ease-in-out infinite;
+    }
+    @keyframes floaty{0%{transform:translateY(0)}50%{transform:translateY(-6px)}100%{transform:translateY(0)}}
+
+    .logo{
+      display:flex;align-items:center;gap:12px;margin-bottom:16px
+    }
+    .logo .mark{
+      width:44px;height:44px;border-radius:8px;background:linear-gradient(135deg,#00ff88,#00a86b);
+      box-shadow:0 6px 20px rgba(0,255,140,0.14),0 0 12px rgba(0,255,140,0.06) inset;display:flex;align-items:center;justify-content:center;font-weight:700;color:#002410
+    }
+    .logo h1{font-size:18px;letter-spacing:0.6px}
+    .logo p{font-size:12px;color:#88f0b0;opacity:0.8}
+
+    /* toggles for login/register */
+    .switch{
+      display:flex;gap:8px;margin-bottom:18px
+    }
+    .tab{
+      flex:1;padding:8px 12px;border-radius:8px;text-align:center;cursor:pointer;border:1px solid transparent;
+      background:linear-gradient(0deg,rgba(255,255,255,0.02),transparent);
+      transition:all .28s ease;font-weight:600;font-size:13px;color:#bfffd6
+    }
+    .tab.active{box-shadow:0 6px 20px rgba(0,255,140,0.06);transform:translateY(-2px);border-color:rgba(0,255,140,0.12)}
+
+    /* form layout */
+    form{display:grid;gap:12px}
+
+    .field{
+      position:relative;padding-top:6px;padding-bottom:6px
+    }
+    label{
+      position:absolute;left:14px;top:10px;font-size:12px;color:#9fffc8;pointer-events:none;transition:all .22s ease
+    }
+    input{
+      width:100%;padding:14px 14px 12px 14px;border-radius:10px;border:1px solid rgba(0,255,140,0.08);
+      background:linear-gradient(180deg, rgba(0,0,0,0.35), rgba(6,20,10,0.42));color:#d9ffea;font-size:14px;outline:none;
+      transition:box-shadow .18s ease,border-color .18s ease,transform .18s ease
+    }
+    input:focus{box-shadow:0 6px 20px rgba(0,255,140,0.06);border-color:rgba(0,255,140,0.24);transform:translateY(-2px)}
+    input:focus + label, input.not-empty + label{transform:translateY(-22px) scale(.88);opacity:0.92}
+
+    .hint{font-size:12px;color:#99ffbf;opacity:0.65}
+
+    .actions{display:flex;gap:10px;align-items:center;justify-content:space-between;margin-top:2px}
+    .btn{
+      padding:10px 14px;border-radius:10px;border:1px solid rgba(0,255,140,0.12);background:transparent;cursor:pointer;font-weight:700;letter-spacing:0.6px;color:#dfffe8;transition:all .22s ease;position:relative;overflow:hidden
+    }
+    .btn.primary{
+      background:linear-gradient(90deg,#00ff88,#00aa66);color:#002410;border:none;box-shadow:0 8px 26px rgba(0,255,140,0.12)
+    }
+    .btn.primary:active{transform:scale(.997)}
+
+    /* animated glow on hover */
+    .btn::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(255,255,255,0.06),rgba(255,255,255,0));opacity:0;transition:opacity .28s}
+    .btn:hover::after{opacity:1}
+
+    /* social / small text */
+    .small{font-size:13px;color:#9fffc0;opacity:0.85}
+
+    /* fancy code-like status area */
+    .terminal{
+      margin-top:14px;padding:12px;border-radius:8px;font-family:monospace;background:linear-gradient(180deg,rgba(0,0,0,0.5),rgba(0,0,0,0.35));border:1px solid rgba(0,255,140,0.04);font-size:13px;color:#a6ffd0;min-height:52px
+    }
+    .terminal .line{opacity:0.9}
+    .green{color:#7aff9e}
+    .muted{opacity:0.65}
+
+    /* toggle password visibility */
+    .eye{position:absolute;right:12px;top:50%;transform:translateY(-50%);cursor:pointer;opacity:0.9}
+
+    /* success and error animations */
+    .status-fade{
+      animation: flash 2.2s ease-in-out;
+    }
+    @keyframes flash{0%{opacity:0}10%{opacity:1}90%{opacity:1}100%{opacity:0}}
+
+    /* small responsive tweaks */
+    @media (max-width:520px){.card{padding:18px}} 
+
+    /* subtle glitch effect for headings */
+    .glitch{position:relative;display:inline-block}
+    .glitch::before,.glitch::after{content:attr(data-text);position:absolute;left:0;top:0}
+    .glitch::before{transform:translateX(2px);color:#a6ffd0;opacity:0.6;mix-blend-mode:screen}
+    .glitch::after{transform:translateX(-2px);color:#66ffd0;opacity:0.5}
+    .glitch:hover::before{animation:shiver .4s linear}
+    @keyframes shiver{0%{transform:translateX(2px)}50%{transform:translateX(-4px)}100%{transform:translateX(2px)}}
+
+    /* micro-animations for input labels */
+    input.not-empty{padding-top:18px}
+
+  </style>
+</head>
+<body>
+  <div class="bg" aria-hidden>
+    <div class="matrix"></div>
+    <div class="grid"></div>
+  </div>
+
+  <main class="card" role="main">
+    <div class="logo">
+      <div class="mark">VP</div>
+      <div>
+        <h1 class="glitch" data-text="SECURE ACCESS">SECURE ACCESS</h1>
+        <p>enter credentials — connection encrypted</p>
+      </div>
+    </div>
+
+    <div class="switch" role="tablist" aria-label="Login or Register">
+      <button id="tab-login" class="tab active" role="tab" aria-selected="true">Login</button>
+      <button id="tab-register" class="tab" role="tab" aria-selected="false">Register</button>
+    </div>
+
+    <!-- LOGIN FORM -->
+    <form id="form-login" autocomplete="on" novalidate>
+      <div class="field">
+        <input id="login-email" type="email" required />
+        <label for="login-email">Email or Username</label>
+      </div>
+
+      <div class="field" style="position:relative">
+        <input id="login-pass" type="password" required />
+        <label for="login-pass">Password</label>
+        <span class="eye" id="toggle-login">👁️</span>
+      </div>
+
+      <div class="actions">
+        <div class="small hint">Forgot password? <button type="button" class="btn" id="recover">Recover</button></div>
+        <button type="submit" class="btn primary">Sign In</button>
+      </div>
+
+      <div class="terminal" id="terminal-login" aria-live="polite"></div>
+    </form>
+
+    <!-- REGISTER FORM (hidden initially) -->
+    <form id="form-register" autocomplete="on" novalidate style="display:none;margin-top:8px;">
+      <div class="field">
+        <input id="reg-name" type="text" required />
+        <label for="reg-name">Full Name</label>
+      </div>
+      <div class="field">
+        <input id="reg-email" type="email" required />
+        <label for="reg-email">Email</label>
+      </div>
+      <div class="field" style="position:relative">
+        <input id="reg-pass" type="password" required minlength="6" />
+        <label for="reg-pass">Create Password</label>
+        <span class="eye" id="toggle-reg">👁️</span>
+      </div>
+
+      <div style="display:flex;gap:8px;align-items:center;justify-content:space-between;margin-top:6px;">
+        <div class="hint">By registering you agree to the terms</div>
+        <button type="submit" class="btn primary">Create Account</button>
+      </div>
+
+      <div class="terminal" id="terminal-reg" aria-live="polite"></div>
+    </form>
+
+  </main>
+
+  <script>
+    // Helper: toggle active tab
+    const tabLogin = document.getElementById('tab-login');
+    const tabReg = document.getElementById('tab-register');
+    const formLogin = document.getElementById('form-login');
+    const formReg = document.getElementById('form-register');
+    const terminalLogin = document.getElementById('terminal-login');
+    const terminalReg = document.getElementById('terminal-reg');
+
+    function setActive(which){
+      if(which === 'login'){
+        tabLogin.classList.add('active'); tabLogin.setAttribute('aria-selected','true');
+        tabReg.classList.remove('active'); tabReg.setAttribute('aria-selected','false');
+        formLogin.style.display = '';
+        formReg.style.display = 'none';
+      } else {
+        tabReg.classList.add('active'); tabReg.setAttribute('aria-selected','true');
+        tabLogin.classList.remove('active'); tabLogin.setAttribute('aria-selected','false');
+        formLogin.style.display = 'none';
+        formReg.style.display = '';
+      }
+    }
+
+    tabLogin.addEventListener('click',()=>setActive('login'));
+    tabReg.addEventListener('click',()=>setActive('register'));
+
+    // Floating label & not-empty class
+    document.querySelectorAll('input').forEach(input=>{
+      function check(){
+        if(input.value && input.value.trim()!=='') input.classList.add('not-empty'); else input.classList.remove('not-empty');
+      }
+      input.addEventListener('input',check);
+      input.addEventListener('blur',check);
+      input.addEventListener('focus',()=>input.classList.add('not-empty'));
+      check();
+    });
+
+    // Toggle password visibility
+    document.getElementById('toggle-login').addEventListener('click',()=>{
+      const p=document.getElementById('login-pass'); p.type = p.type==='password' ? 'text' : 'password';
+    });
+    document.getElementById('toggle-reg').addEventListener('click',()=>{
+      const p=document.getElementById('reg-pass'); p.type = p.type==='password' ? 'text' : 'password';
+    });
+
+    // tiny fake terminal output to sell the hacking vibe
+    function fakeTerminal(el, lines, speed=40){
+      el.innerHTML='';
+      let idx=0;
+      function next(){
+        if(idx>=lines.length) return;
+        const line = document.createElement('div'); line.className='line'; el.appendChild(line);
+        let i=0; function type(){
+          if(i<lines[idx].length){ line.textContent += lines[idx].charAt(i++); setTimeout(type, speed); }
+          else { idx++; setTimeout(next,220); }
+        }
+        type();
+      }
+      next();
+    }
+
+    // Login submit
+    formLogin.addEventListener('submit', e=>{
+      e.preventDefault();
+      const email = document.getElementById('login-email').value.trim();
+      const pass = document.getElementById('login-pass').value;
+      terminalLogin.classList.remove('status-fade');
+      if(!email || !pass){
+        fakeTerminal(terminalLogin, ['[ERROR] Missing credentials.']);
+        terminalLogin.classList.add('status-fade');
+        return;
+      }
+      fakeTerminal(terminalLogin, ['Connecting to 10.0.0.1...', 'Handshake: \u2713','Checking credentials...','\u001b[32mAUTH OK\u001b[0m — Welcome, '+email]);
+      terminalLogin.classList.add('status-fade');
+      // Note: in real app send credentials to server here
+    });
+
+    // Register submit
+    formReg.addEventListener('submit', e=>{
+      e.preventDefault();
+      const name = document.getElementById('reg-name').value.trim();
+      const email = document.getElementById('reg-email').value.trim();
+      const pass = document.getElementById('reg-pass').value;
+      terminalReg.classList.remove('status-fade');
+      if(!name || !email || pass.length<6){
+        fakeTerminal(terminalReg, ['[ERROR] Missing fields or password too short (min 6).']);
+        terminalReg.classList.add('status-fade');
+        return;
+      }
+      fakeTerminal(terminalReg, ['Initializing secure enclave...', 'Writing user record...', 'Encrypting password...', '\u001b[32mACCOUNT CREATED\u001b[0m — '+name]);
+      terminalReg.classList.add('status-fade');
+      // Note: in real app POST to backend
+    });
+
+    // simple recover button
+    document.getElementById('recover').addEventListener('click',()=>{
+      fakeTerminal(terminalLogin,['Starting recovery sequence...','Recovery link sent to your email (simulated).']);
+    });
+
+    // small accessibility: press Enter on tab toggles
+    [tabLogin,tabReg].forEach(t=>t.addEventListener('keydown',ev=>{if(ev.key==='Enter') t.click()}));
+
+    // Quick initial tiny terminal messages for style
+    fakeTerminal(terminalLogin, ['Welcome. System secure.'] , 30);
+    fakeTerminal(terminalReg, ['Ready to provision new user.'] , 30);
+
+  </script>
+</body>
+</html>
